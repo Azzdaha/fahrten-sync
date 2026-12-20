@@ -1,0 +1,15 @@
+{
+  "name": "fahrten-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simple PWA to scan handwritten taxi notebook pages and sync rides to iPhone Calendar",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "eval": "node scripts/eval-samples.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

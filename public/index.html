@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Fahrten-Sync</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fahrten" />
+  <meta name="theme-color" content="#111827" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">TAXI</span>
+        <span class="brand-title">Fahrten-Sync</span>
+      </div>
+      <span id="ai-pill" class="pill pill-muted">Lokal</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: SCANNEN -->
+    <section id="tab-scan" class="tab-panel active">
+      <div id="no-key-banner" class="banner banner-warn hidden">
+        <strong>Kein Gemini API-Key hinterlegt.</strong>
+        Bitte einmalig im Tab <strong>Einstellungen</strong> eintragen – oder unten den Demo-Scan testen.
+      </div>
+
+      <div class="card hero-card">
+        <h1>Notizbuch scannen</h1>
+        <p class="muted">Seite fotografieren → Änderungen prüfen → direkt in den Kalender übernehmen.</p>
+
+        <div class="capture-actions">
+          <label class="btn btn-primary btn-lg">
+            <span>📷 Foto aufnehmen</span>
+            <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
+          </label>
+          <label class="btn btn-secondary">
+            <span>🖼️ Aus Fotos wählen</span>
+            <input id="gallery-input" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+
+        <details class="hint-details">
+          <summary>Optionaler Hinweis (z. B. Datum / Monat)</summary>
+          <input id="scan-hint" type="text" class="input" placeholder="z. B. 24.07.2026" />
+        </details>
+
+        <button id="demo-scan-btn" class="btn btn-ghost btn-sm">Demo-Scan ausprobieren</button>
+      </div>
+
+      <div id="scan-loading" class="card loading-card hidden">
+        <div class="spinner"></div>
+        <div>
+          <strong>Handschrift wird gelesen…</strong>
+          <p class="muted">Direkt über Gemini API (inkl. Backup-Modellen).</p>
+        </div>
+      </div>
+
+      <div id="review-section" class="hidden">
+        <div class="card preview-card">
+          <div class="preview-header">
+            <div>
+              <h2>Prüfen &amp; übernehmen</h2>
+              <p id="page-summary" class="muted"></p>
+            </div>
+            <button id="clear-review-btn" class="btn btn-ghost btn-sm">Verwerfen</button>
+          </div>
+          <img id="preview-image" class="preview-image hidden" alt="Gescannte Notizbuchseite" />
+        </div>
+
+        <div id="review-list" class="rides-list"></div>
+
+        <div class="review-actions">
+          <button id="add-manual-review-btn" class="btn btn-secondary">+ Eintrag</button>
+          <button id="save-selected-btn" class="btn btn-primary btn-lg">In Kalender (0)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FAHRTEN -->
+    <section id="tab-rides" class="tab-panel">
+      <div class="section-header">
+        <h1>Gespeicherte Fahrten</h1>
+        <button id="add-ride-btn" class="btn btn-secondary btn-sm">+ Neu</button>
+      </div>
+
+      <div class="search-row">
+        <input id="rides-search" type="search" class="input" placeholder="Suchen (Name, Ort, Preis…)" />
+      </div>
+
+      <div class="filter-chips">
+        <button class="chip active" data-filter="upcoming">Kommende</button>
+        <button class="chip" data-filter="all">Alle</button>
+        <button class="chip" data-filter="cancelled">Storniert</button>
+      </div>
+
+      <div id="rides-list" class="rides-list"></div>
+    </section>
+
+    <!-- TAB 3: EINSTELLUNGEN -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <h1>Kalender &amp; Export</h1>
+        <p class="muted">
+          Alle Fahrten liegen <strong>nur lokal</strong> auf diesem Gerät. Es gibt keinen eigenen Server.
+        </p>
+
+        <div class="capture-actions">
+          <button id="export-upcoming-btn" class="btn btn-primary btn-lg">📅 Kommende als .ics laden</button>
+          <button id="export-all-btn" class="btn btn-secondary">Alle als .ics laden</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Gemini API (nur lokal gespeichert)</h2>
+        <form id="settings-form" class="form-grid">
+          <label class="field">
+            <span class="label">Gemini API-Key</span>
+            <input id="set-api-key" type="password" class="input" placeholder="AIza…" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="label">Primäres Modell</span>
+            <input id="set-model" type="text" class="input" placeholder="gemini-helium" required />
+          </label>
+          <label class="field">
+            <span class="label">Backup-Modelle (kommagetrennt)</span>
+            <input id="set-fallbacks" type="text" class="input" placeholder="gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite" />
+          </label>
+          <label class="field">
+            <span class="label">Kalendername</span>
+            <input id="set-cal-name" type="text" class="input" required />
+          </label>
+          <div class="grid-2">
+            <label class="field">
+              <span class="label">Standarddauer (Min.)</span>
+              <input id="set-duration" type="number" min="5" max="720" class="input" required />
+            </label>
+            <label class="field">
+              <span class="label">Erinnerung (Min. vorher)</span>
+              <input id="set-reminder" type="number" min="0" max="1440" class="input" required />
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Einstellungen speichern</button>
+        </form>
+        <p class="muted small" style="margin-top:10px;">
+          Datenschutz: Dein API-Key und alle Fahrten bleiben ausschließlich in diesem Browser gespeichert. Fotos werden direkt an Google Gemini gesendet und nirgendwo dauerhaft abgelegt.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Backup (lokale Daten sichern)</h2>
+        <div class="row-gap">
+          <button id="backup-export-btn" class="btn btn-secondary" style="flex:1;">JSON sichern</button>
+          <label class="btn btn-secondary" style="flex:1; cursor:pointer;">
+            <span>JSON laden</span>
+            <input id="backup-import-input" type="file" accept="application/json,.json" hidden />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal for Editing / Creating a saved Ride -->
+  <div id="ride-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="preview-header">
+        <h2 id="modal-title">Fahrt bearbeiten</h2>
+        <button id="modal-close" class="btn btn-ghost btn-sm">Schließen</button>
+      </div>
+      <form id="ride-form" class="form-grid">
+        <input id="edit-id" type="hidden" />
+        <div class="grid-2">
+          <label class="field">
+            <span class="label">Datum</span>
+            <input id="edit-date" type="date" class="input" required />
+          </label>
+          <label class="field">
+            <span class="label">Uhrzeit</span>
+            <input id="edit-time" type="time" class="input" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="label">Eintrag</span>
+          <input id="edit-title" type="text" class="input" placeholder="z. B. Müller - ZRH" required />
+        </label>
+        <div class="grid-2">
+          <label class="field">
+            <span class="label">Preis</span>
+            <input id="edit-price" type="text" class="input" placeholder="z. B. 62.-" />
+          </label>
+          <label class="field">
+            <span class="label">Dauer (Min.)</span>
+            <input id="edit-duration" type="number" min="5" max="720" class="input" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="label">Status</span>
+          <select id="edit-status" class="input">
+            <option value="active">Aktiv</option>
+            <option value="uncertain">Bitte prüfen</option>
+            <option value="cancelled">Storniert</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Notiz</span>
+          <textarea id="edit-notes" rows="2" class="input" placeholder="z. B. R, PMo, …"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button id="modal-delete" type="button" class="btn btn-danger hidden">Löschen</button>
+          <button id="modal-ics-btn" type="button" class="btn btn-secondary hidden">.ics</button>
+          <button type="submit" class="btn btn-primary">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <nav class="tabbar" aria-label="Navigation">
+    <button class="tab-btn active" data-tab="scan">
+      <span class="tab-icon">📷</span>
+      <span>Scannen</span>
+    </button>
+    <button class="tab-btn" data-tab="rides">
+      <span class="tab-icon">🚕</span>
+      <span>Fahrten</span>
+    </button>
+    <button class="tab-btn" data-tab="settings">
+      <span class="tab-icon">⚙️</span>
+      <span>Einstellungen</span>
+    </button>
+  </nav>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
